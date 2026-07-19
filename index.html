@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UltraLink Messenger</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="user-profile">
+                <div class="avatar">
+                    <img src="https://ui-avatars.com/api/?name=User&background=0D8ABC&color=fff" alt="Profile Photo" id="userAvatar">
+                </div>
+                <div class="user-info">
+                    <h2 id="userName">User Name</h2>
+                    <p class="username" id="userUsername">@username</p>
+                    <p class="uun" title="Unique Universal Number">UUN: <span id="userUUN">Loading...</span></p>
+                </div>
+                <div class="settings-toggle">
+                    <button id="themeToggle" title="Toggle Theme"><i class="fas fa-moon"></i></button>
+                </div>
+            </div>
+
+            <div class="search-bar">
+                <input type="text" placeholder="Search UUN, username...">
+                <i class="fas fa-search"></i>
+            </div>
+
+            <div class="chat-list" id="chatList">
+                <!-- Chat items will be injected here -->
+                <div class="chat-item active">
+                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Alice&background=random" alt="Alice"></div>
+                    <div class="chat-item-info">
+                        <h3>Alice</h3>
+                        <p>Hey, is this secure?</p>
+                    </div>
+                </div>
+                <div class="chat-item">
+                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Bob&background=random" alt="Bob"></div>
+                    <div class="chat-item-info">
+                        <h3>Bob</h3>
+                        <p>Mesh networking is active!</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-area">
+            <header class="chat-header">
+                <div class="chat-header-info">
+                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Alice&background=random" alt="Alice"></div>
+                    <div>
+                        <h2>Alice</h2>
+                        <p class="status-indicator">
+                            <span class="status-dot online" id="connectionDot"></span>
+                            <span id="connectionText">Online (E2EE Active)</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="chat-header-actions">
+                    <button id="networkToggle" title="Toggle Network Mode"><i class="fas fa-wifi"></i></button>
+                    <button title="Voice Call"><i class="fas fa-phone"></i></button>
+                    <button title="Video Call"><i class="fas fa-video"></i></button>
+                    <button title="More Info"><i class="fas fa-ellipsis-v"></i></button>
+                </div>
+            </header>
+
+            <div class="messages-container" id="messagesContainer">
+                <!-- Messages will be injected here -->
+                <div class="message received">
+                    <div class="message-content">Hey, is this secure?</div>
+                    <div class="message-meta">10:00 AM</div>
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <button title="Attach"><i class="fas fa-paperclip"></i></button>
+                <div class="timer-selector" title="Self-Destruct Timer">
+                    <i class="fas fa-clock"></i>
+                    <select id="destructTimer">
+                        <option value="0">Off</option>
+                        <option value="30">30s</option>
+                        <option value="60">1m</option>
+                        <option value="600">10m</option>
+                    </select>
+                </div>
+                <input type="text" id="messageInput" placeholder="Type a message (E2EE)...">
+                <button title="Voice Note"><i class="fas fa-microphone"></i></button>
+                <button id="sendBtn" class="send-btn" title="Send"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
