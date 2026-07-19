@@ -6,6 +6,7 @@
     <title>UltraLink Messenger</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body class="dark-theme">
     <div class="app-container">
@@ -25,25 +26,18 @@
                 </div>
             </div>
 
-            <div class="search-bar">
-                <input type="text" placeholder="Search UUN, username...">
-                <i class="fas fa-search"></i>
+            <div class="search-bar p2p-connect">
+                <input type="text" id="targetUUNInput" placeholder="Enter Target UUN to Connect">
+                <button id="connectBtn" class="connect-btn" title="Connect P2P"><i class="fas fa-link"></i></button>
             </div>
 
             <div class="chat-list" id="chatList">
-                <!-- Chat items will be injected here -->
-                <div class="chat-item active">
-                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Alice&background=random" alt="Alice"></div>
+                <!-- Peer Connection List -->
+                <div class="chat-item active" id="activeChatInfo">
+                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Peer&background=random" id="activeChatAvatar" alt="Peer"></div>
                     <div class="chat-item-info">
-                        <h3>Alice</h3>
-                        <p>Hey, is this secure?</p>
-                    </div>
-                </div>
-                <div class="chat-item">
-                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Bob&background=random" alt="Bob"></div>
-                    <div class="chat-item-info">
-                        <h3>Bob</h3>
-                        <p>Mesh networking is active!</p>
+                        <h3 id="activeChatName">Waiting for connection...</h3>
+                        <p id="activeChatStatus">Your UUN acts as your address.</p>
                     </div>
                 </div>
             </div>
@@ -53,12 +47,12 @@
         <main class="chat-area">
             <header class="chat-header">
                 <div class="chat-header-info">
-                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=Alice&background=random" alt="Alice"></div>
+                    <div class="avatar"><img src="https://ui-avatars.com/api/?name=P2P&background=random" id="headerAvatar" alt="P2P"></div>
                     <div>
-                        <h2>Alice</h2>
+                        <h2 id="headerPeerName">Direct Connection (P2P)</h2>
                         <p class="status-indicator">
-                            <span class="status-dot online" id="connectionDot"></span>
-                            <span id="connectionText">Online (E2EE Active)</span>
+                            <span class="status-dot offline" id="connectionDot"></span>
+                            <span id="connectionText">Disconnected</span>
                         </p>
                     </div>
                 </div>
@@ -71,10 +65,9 @@
             </header>
 
             <div class="messages-container" id="messagesContainer">
-                <!-- Messages will be injected here -->
-                <div class="message received">
-                    <div class="message-content">Hey, is this secure?</div>
-                    <div class="message-meta">10:00 AM</div>
+                <!-- Real P2P Messages will appear here -->
+                <div class="system-message">
+                    Waiting for P2P connection... Share your UUN to start.
                 </div>
             </div>
 

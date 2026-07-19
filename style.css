@@ -130,15 +130,16 @@ body.dark-theme {
     padding: 5px;
 }
 
-.search-bar {
+.search-bar, .p2p-connect {
     padding: 10px;
     border-bottom: 1px solid var(--border-color);
-    position: relative;
+    display: flex;
+    gap: 10px;
 }
 
-.search-bar input {
-    width: 100%;
-    padding: 8px 10px 8px 35px;
+.p2p-connect input {
+    flex-grow: 1;
+    padding: 8px 15px;
     border-radius: 8px;
     border: none;
     background-color: var(--border-color);
@@ -146,12 +147,35 @@ body.dark-theme {
     font-size: 14px;
 }
 
-.search-bar i {
-    position: absolute;
-    left: 20px;
-    top: 50%;
-    transform: translateY(-50%);
+.connect-btn {
+    background-color: var(--accent-color);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0 15px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.connect-btn:hover {
+    opacity: 0.8;
+}
+
+.connect-btn:disabled {
+    background-color: var(--text-secondary);
+    cursor: not-allowed;
+}
+
+.system-message {
+    text-align: center;
     color: var(--text-secondary);
+    font-size: 13px;
+    margin: 15px 0;
+    padding: 5px 10px;
+    background-color: var(--border-color);
+    border-radius: 12px;
+    align-self: center;
+    display: inline-block;
 }
 
 .chat-list {
@@ -354,7 +378,28 @@ body.dark-theme {
 }
 
 @media (max-width: 768px) {
+    .app-container {
+        flex-direction: column;
+    }
+
     .sidebar {
-        display: none;
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        /* Allow sidebar to compress but keep chat area visible */
+        flex-shrink: 0;
+        max-height: 40vh;
+    }
+
+    .chat-area {
+        height: 60vh; /* Remaining height */
+    }
+
+    .chat-header h2 {
+        font-size: 14px;
+    }
+
+    .chat-input-area input {
+        padding: 10px;
     }
 }
