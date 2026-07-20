@@ -1,18 +1,88 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Generate and Set Unique Universal Number (UUN)
-    function generateUUN() {
-        return Math.floor(100000000000 + Math.random() * 900000000000).toString();
+    // 1. Persistent Identity: Unique Universal Number (UUN)
+    function getOrCreateUUN() {
+        let storedUUN = localStorage.getItem('ultraLink_UUN');
+        if (!storedUUN) {
+            storedUUN = Math.floor(100000000000 + Math.random() * 900000000000).toString();
+            localStorage.setItem('ultraLink_UUN', storedUUN);
+        }
+        return storedUUN;
     }
 
-    const myUUN = generateUUN();
+    const myUUN = getOrCreateUUN();
     const uunElement = document.getElementById('userUUN');
     if(uunElement) {
         uunElement.textContent = myUUN;
     }
 
+    // Security / E2EE (AES-GCM)
+    let sharedKey = null;
+
+    async function generateKey() {
+        return await window.crypto.subtle.generateKey(
+            { name: "AES-GCM", length: 256 },
+            true,
+            ["encrypt", "decrypt"]
+        );
+    }
+
+    async function exportKey(key) {
+        const exported = await window.crypto.subtle.exportKey("jwk", key);
+        return exported;
+    }
+
+    async function importKey(jwk) {
+        return await window.crypto.subtle.importKey(
+            "jwk",
+            jwk,
+            { name: "AES-GCM" },
+            true,
+            ["encrypt", "decrypt"]
+        );
+    }
+
+    async function encryptMessage(text, key) {
+        const enc = new TextEncoder();
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const ciphertext = await window.crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: iv },
+            key,
+            enc.encode(text)
+        );
+        return {
+            ciphertext: Array.from(new Uint8Array(ciphertext)),
+            iv: Array.from(iv)
+        };
+    }
+
+    async function decryptMessage(encryptedData, key) {
+        // Because data is sent over WebRTC, the Arrays might become standard Objects/Arrays.
+        // We must ensure they are Uint8Arrays before passing to subtle crypto.
+        // Object.values works if it turned into an object, but if it remained an array, it's just the array.
+        const ciphertextArr = Array.isArray(encryptedData.ciphertext) ? encryptedData.ciphertext : Object.values(encryptedData.ciphertext);
+        const ivArr = Array.isArray(encryptedData.iv) ? encryptedData.iv : Object.values(encryptedData.iv);
+
+        const ciphertext = new Uint8Array(ciphertextArr);
+        const iv = new Uint8Array(ivArr);
+        try {
+            const decrypted = await window.crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: iv },
+                key,
+                ciphertext
+            );
+            const dec = new TextDecoder();
+            return dec.decode(decrypted);
+        } catch (e) {
+            console.error("Decryption failed", e);
+            return "[Decryption Error]";
+        }
+    }
+
     // P2P Setup
     let peer = null;
     let activeConnection = null;
+    let lastConnectedPeerId = null;
+    let reconnectInterval = null;
 
     const targetUUNInput = document.getElementById('targetUUNInput');
     const connectBtn = document.getElementById('connectBtn');
@@ -46,7 +116,27 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Peer error:', err);
             addSystemMessage(`Error: ${err.type}`);
             resetConnectionUI();
+
+            // Auto-reconnect logic on network drop
+            if (err.type === 'network' || err.type === 'peer-unavailable') {
+                attemptReconnect();
+            }
         });
+    }
+
+    function attemptReconnect() {
+        if (!lastConnectedPeerId || (activeConnection && activeConnection.open)) return;
+
+        if (!reconnectInterval) {
+            addSystemMessage(`Connection lost. Auto-reconnecting to ${lastConnectedPeerId}...`);
+            reconnectInterval = setInterval(() => {
+                if (peer && !peer.disconnected && !activeConnection) {
+                    console.log('Attempting auto-reconnect...');
+                    const conn = peer.connect(lastConnectedPeerId);
+                    handleConnection(conn);
+                }
+            }, 5000);
+        }
     }
 
     function handleConnection(conn) {
@@ -58,18 +148,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
         activeConnection = conn;
 
-        activeConnection.on('open', () => {
+        activeConnection.on('open', async () => {
             console.log('Connection established with:', activeConnection.peer);
+            lastConnectedPeerId = activeConnection.peer;
+
+            if (reconnectInterval) {
+                clearInterval(reconnectInterval);
+                reconnectInterval = null;
+                addSystemMessage(`Reconnected successfully!`);
+            }
+
             updateConnectionUI(activeConnection.peer);
-            addSystemMessage(`Secure P2P Connection established with ${activeConnection.peer}`);
+            addSystemMessage(`P2P Connection established. Negotiating E2EE...`);
+
+            // Generate and send key if we are the initiator.
+            // Using a simple flag in metadata (set during connect) to determine initiator.
+            if (!sharedKey && activeConnection.metadata && activeConnection.metadata.initiator) {
+                sharedKey = await generateKey();
+                const jwk = await exportKey(sharedKey);
+                activeConnection.send({ type: 'key-exchange', key: jwk });
+                addSystemMessage('E2EE AES-256-GCM Secured.');
+            }
         });
 
-        activeConnection.on('data', (data) => {
-            console.log('Received data:', data);
+        activeConnection.on('data', async (data) => {
+            console.log('Received data type:', data.type || 'message');
+
+            if (data.type === 'key-exchange') {
+                sharedKey = await importKey(data.key);
+                addSystemMessage('E2EE AES-256-GCM Secured.');
+                return;
+            }
 
             // Handle destruct timer attached to incoming message
             const destructTimer = data.timer || 0;
-            const msgEl = createMessageElement(data.text, false, destructTimer);
+
+            let messageText = data.text; // Fallback if not encrypted
+            if (data.encrypted) {
+                if (sharedKey) {
+                    messageText = await decryptMessage(data.encrypted, sharedKey);
+                } else {
+                    messageText = "[Decryption Error: Key not available]";
+                }
+            }
+
+            const msgEl = createMessageElement(messageText, false, destructTimer);
             messagesContainer.appendChild(msgEl);
             messagesContainer.scrollTop = messagesContainer.scrollHeight;
         });
@@ -79,6 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
             addSystemMessage('Connection closed.');
             resetConnectionUI();
             activeConnection = null;
+            attemptReconnect();
         });
     }
 
@@ -95,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         addSystemMessage(`Attempting to connect to ${targetId}...`);
-        const conn = peer.connect(targetId);
+        const conn = peer.connect(targetId, { metadata: { initiator: true } });
         handleConnection(conn);
     });
 
@@ -229,13 +353,18 @@ document.addEventListener('DOMContentLoaded', () => {
         return msgDiv;
     }
 
-    function sendMessage() {
+    async function sendMessage() {
         const text = messageInput.value.trim();
         if (text === '') return;
 
         if (!activeConnection || !activeConnection.open) {
             alert("Not connected to a peer. Please connect first.");
             return;
+        }
+
+        if (!sharedKey) {
+             alert("E2EE Key not negotiated yet. Please wait.");
+             return;
         }
 
         const timerSeconds = parseInt(destructTimerSelect.value, 10);
@@ -245,9 +374,12 @@ document.addEventListener('DOMContentLoaded', () => {
         messagesContainer.appendChild(msgEl);
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
-        // Send data over WebRTC Data Channel
+        // Encrypt data before sending
+        const encryptedPayload = await encryptMessage(text, sharedKey);
+
+        // Send encrypted data over WebRTC Data Channel
         activeConnection.send({
-            text: text,
+            encrypted: encryptedPayload,
             timer: timerSeconds
         });
 
