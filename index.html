@@ -61,8 +61,33 @@
                     <button title="Voice Call"><i class="fas fa-phone"></i></button>
                     <button title="Video Call"><i class="fas fa-video"></i></button>
                     <button title="More Info"><i class="fas fa-ellipsis-v"></i></button>
+                    <button id="gameInviteBtn" title="Play 4D Runner Game"><i class="fas fa-running"></i></button>
                 </div>
             </header>
+
+            <!-- 4D Runner Game Modal -->
+            <div id="gameModal" class="game-modal" style="display: none;">
+                <div class="game-modal-content">
+                    <div class="game-header">
+                        <h3>4D Runner - P2P Battle</h3>
+                        <button id="closeGameBtn"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="game-canvas-container">
+                        <canvas id="runnerGameCanvas" width="800" height="400"></canvas>
+                        <div class="scanlines"></div>
+                    </div>
+                    <div class="game-status-bar">
+                        <span id="gameStatus">Waiting to start...</span>
+                        <div class="game-scores">
+                            <span class="score-p1">You: <span id="scoreP1">0</span></span>
+                            <span class="score-p2">Opponent: <span id="scoreP2">0</span></span>
+                        </div>
+                    </div>
+                    <div class="game-controls">
+                        <button id="startGameBtn" class="connect-btn">Ready</button>
+                    </div>
+                </div>
+            </div>
 
             <div class="messages-container" id="messagesContainer">
                 <!-- Real P2P Messages will appear here -->
