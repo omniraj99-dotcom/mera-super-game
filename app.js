@@ -180,6 +180,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+        // Check if it's a game event
+        if (data.isGameEvent && data.encrypted) {
+            if (sharedKey) {
+                const decryptedStr = await decryptMessage(data.encrypted, sharedKey);
+                try {
+                    const gameData = JSON.parse(decryptedStr);
+                    handleGameData(gameData);
+                } catch(e) {
+                    console.error("Failed to parse game data", e);
+                }
+            }
+            return;
+        }
+
             // Handle destruct timer attached to incoming message
             const destructTimer = data.timer || 0;
 
@@ -393,6 +407,327 @@ document.addEventListener('DOMContentLoaded', () => {
             sendMessage();
         }
     });
+
+    // ----------------------------------------------------
+    // 4D Runner Game Logic
+    // ----------------------------------------------------
+    const gameInviteBtn = document.getElementById('gameInviteBtn');
+    const gameModal = document.getElementById('gameModal');
+    const closeGameBtn = document.getElementById('closeGameBtn');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const gameStatus = document.getElementById('gameStatus');
+    const canvas = document.getElementById('runnerGameCanvas');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const scoreP1El = document.getElementById('scoreP1');
+    const scoreP2El = document.getElementById('scoreP2');
+
+    let gameActive = false;
+    let animationId;
+    let myScore = 0;
+    let opponentScore = 0;
+    let amIHost = false;
+    let isOpponentReady = false;
+    let amIReady = false;
+
+    // Game state variables
+    let gameSpeed = 5;
+    let obstacles = [];
+    let frameCount = 0;
+
+    const myPlayer = { x: 200, y: 300, w: 40, h: 40, dy: 0, jump: -15, color: '#00ffaa', isJumping: false };
+    const oppPlayer = { x: 560, y: 300, w: 40, h: 40, color: '#ff0055', isJumping: false };
+    const gravity = 0.8;
+    const floorY = 300;
+
+    function resetGame() {
+        myScore = 0;
+        opponentScore = 0;
+        obstacles = [];
+        frameCount = 0;
+        gameSpeed = 5;
+
+        myPlayer.x = amIHost ? 200 : 560;
+        oppPlayer.x = amIHost ? 560 : 200;
+
+        myPlayer.y = floorY;
+        myPlayer.dy = 0;
+        myPlayer.isJumping = false;
+        oppPlayer.y = floorY;
+
+        if (animationId) {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+
+        updateScores();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawGrid();
+        drawPlayers();
+    }
+
+    async function sendGameMessage(payload) {
+        if (!activeConnection || !activeConnection.open || !sharedKey) return;
+        const jsonStr = JSON.stringify(payload);
+        const encrypted = await encryptMessage(jsonStr, sharedKey);
+        activeConnection.send({ encrypted: encrypted, isGameEvent: true });
+    }
+
+    function handleGameData(data) {
+        if (data.type === 'invite') {
+            gameModal.style.display = 'flex';
+            gameStatus.textContent = 'Opponent invited you to play!';
+            startGameBtn.textContent = 'Accept & Ready';
+            amIHost = false;
+            resetGame();
+        } else if (data.type === 'ready') {
+            isOpponentReady = true;
+            gameStatus.textContent = 'Opponent is ready.';
+            if (amIReady && amIHost) {
+                startGame();
+            }
+        } else if (data.type === 'state') {
+            // Receive opponent's y position
+            oppPlayer.y = data.y;
+            opponentScore = data.score;
+            updateScores();
+        } else if (data.type === 'spawn') {
+            let startX = canvas.width / 2;
+            let targetX = data.side === 'left' ? 150 : 650;
+            obstacles.push({
+                x: startX,
+                y: 100,
+                targetX: targetX,
+                w: 10,
+                h: 10,
+                speed: gameSpeed,
+                side: data.side,
+                passed: false
+            });
+        } else if (data.type === 'start') {
+            gameActive = true;
+            gameStatus.textContent = 'GO!';
+            resetGame();
+            startGameLoop();
+        } else if (data.type === 'gameover') {
+            gameActive = false;
+            cancelAnimationFrame(animationId);
+            gameStatus.textContent = data.winner === myUUN ? 'You Win!' : 'You Lose!';
+            startGameBtn.disabled = false;
+            startGameBtn.textContent = 'Play Again';
+            amIReady = false;
+            isOpponentReady = false;
+        }
+    }
+
+    if (gameInviteBtn) {
+        gameInviteBtn.addEventListener('click', () => {
+            if (!activeConnection || !activeConnection.open || !sharedKey) {
+                alert("Connect securely to a peer first.");
+                return;
+            }
+            amIHost = true;
+            gameModal.style.display = 'flex';
+            gameStatus.textContent = 'Waiting for opponent to ready up...';
+            resetGame();
+            sendGameMessage({ type: 'invite' });
+        });
+    }
+
+    if (closeGameBtn) {
+        closeGameBtn.addEventListener('click', () => {
+            gameModal.style.display = 'none';
+            gameActive = false;
+            cancelAnimationFrame(animationId);
+        });
+    }
+
+    if (startGameBtn) {
+        startGameBtn.addEventListener('click', () => {
+            amIReady = true;
+            startGameBtn.disabled = true;
+            startGameBtn.textContent = 'Waiting...';
+            sendGameMessage({ type: 'ready' });
+            if (isOpponentReady && amIHost) {
+                startGame();
+            } else {
+                gameStatus.textContent = 'Waiting for opponent...';
+            }
+        });
+    }
+
+    function startGame() {
+        gameActive = true;
+        gameStatus.textContent = 'GO!';
+        if (amIHost) {
+            sendGameMessage({ type: 'start' });
+        }
+        resetGame();
+        startGameLoop();
+    }
+
+    // Input handling
+    document.addEventListener('keydown', (e) => {
+        if (!gameActive) return;
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            if (!myPlayer.isJumping) {
+                myPlayer.dy = myPlayer.jump;
+                myPlayer.isJumping = true;
+            }
+        }
+    });
+
+    function drawGrid() {
+        ctx.strokeStyle = 'rgba(0, 255, 170, 0.2)';
+        ctx.lineWidth = 2;
+        // Pseudo 3D perspective lines
+        ctx.beginPath();
+        for(let i = 0; i <= canvas.width; i += 100) {
+            ctx.moveTo(canvas.width / 2, 100);
+            ctx.lineTo(i, canvas.height);
+        }
+        ctx.stroke();
+
+        // Horizon
+        ctx.strokeStyle = 'var(--accent-color)';
+        ctx.beginPath();
+        ctx.moveTo(0, floorY + myPlayer.h);
+        ctx.lineTo(canvas.width, floorY + myPlayer.h);
+        ctx.stroke();
+    }
+
+    function drawPlayers() {
+        // Opponent
+        ctx.fillStyle = oppPlayer.color;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = oppPlayer.color;
+        ctx.fillRect(oppPlayer.x, oppPlayer.y, oppPlayer.w, oppPlayer.h);
+
+        // Me
+        ctx.fillStyle = myPlayer.color;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = myPlayer.color;
+        ctx.fillRect(myPlayer.x, myPlayer.y, myPlayer.w, myPlayer.h);
+
+        ctx.shadowBlur = 0; // reset
+    }
+
+    function spawnObstacle() {
+        // Obstacles moving towards camera
+        let side = Math.random() > 0.5 ? 'left' : 'right';
+        let startX = canvas.width / 2;
+        let targetX = side === 'left' ? 150 : 650;
+
+        obstacles.push({
+            x: startX,
+            y: 100,
+            targetX: targetX,
+            w: 10,
+            h: 10,
+            speed: gameSpeed,
+            side: side,
+            passed: false
+        });
+
+        if (amIHost) {
+            sendGameMessage({ type: 'spawn', side: side });
+        }
+    }
+
+    function updateObstacles() {
+        if (amIHost && frameCount % 90 === 0) {
+            spawnObstacle();
+        }
+
+        for (let i = 0; i < obstacles.length; i++) {
+            let obs = obstacles[i];
+
+            // Move obstacle towards camera (down and outwards)
+            obs.y += obs.speed;
+
+            // Calculate x progression based on y progression
+            let progress = (obs.y - 100) / (canvas.height - 100);
+            obs.x = (canvas.width / 2) + (obs.targetX - (canvas.width / 2)) * progress;
+
+            // Grow size for 3D effect
+            obs.w = 10 + (progress * 40);
+            obs.h = 10 + (progress * 40);
+
+            // Draw obstacle
+            ctx.fillStyle = '#ff9f00';
+            ctx.fillRect(obs.x - obs.w/2, obs.y - obs.h, obs.w, obs.h);
+
+            // Collision detection for my player only
+            let myHitbox = { x: myPlayer.x, y: myPlayer.y, w: myPlayer.w, h: myPlayer.h };
+            let obsHitbox = { x: obs.x - obs.w/2, y: obs.y - obs.h, w: obs.w, h: obs.h };
+
+            if (
+                myHitbox.x < obsHitbox.x + obsHitbox.w &&
+                myHitbox.x + myHitbox.w > obsHitbox.x &&
+                myHitbox.y < obsHitbox.y + obsHitbox.h &&
+                myHitbox.y + myHitbox.h > obsHitbox.y
+            ) {
+                // Collision!
+                gameOver();
+            }
+
+            if (obs.y > canvas.height && !obs.passed) {
+                obs.passed = true;
+                myScore += 10;
+            }
+        }
+
+        // Remove passed obstacles
+        obstacles = obstacles.filter(obs => obs.y < canvas.height + 50);
+    }
+
+    function updateScores() {
+        scoreP1El.textContent = myScore;
+        scoreP2El.textContent = opponentScore;
+    }
+
+    function gameOver() {
+        gameActive = false;
+        cancelAnimationFrame(animationId);
+        gameStatus.textContent = 'You Crashed! You Lose.';
+        startGameBtn.disabled = false;
+        startGameBtn.textContent = 'Play Again';
+        amIReady = false;
+        isOpponentReady = false;
+        sendGameMessage({ type: 'gameover', winner: lastConnectedPeerId });
+    }
+
+    function startGameLoop() {
+        if (!gameActive) return;
+
+        // Clear canvas with trail effect
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Update player physics
+        myPlayer.dy += gravity;
+        myPlayer.y += myPlayer.dy;
+        if (myPlayer.y > floorY) {
+            myPlayer.y = floorY;
+            myPlayer.dy = 0;
+            myPlayer.isJumping = false;
+        }
+
+        drawGrid();
+        updateObstacles();
+        drawPlayers();
+        updateScores();
+
+        frameCount++;
+        if (frameCount % 600 === 0) gameSpeed += 1; // Increase speed over time
+
+        // Send state to opponent
+        if (frameCount % 3 === 0) { // Throttle sending to ~20fps
+            sendGameMessage({ type: 'state', y: myPlayer.y, score: myScore });
+        }
+
+        animationId = requestAnimationFrame(startGameLoop);
+    }
 
     // Bootstrap PeerJS
     initPeer();
