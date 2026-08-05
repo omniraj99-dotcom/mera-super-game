@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RUNVERSE: The Last Escape - Prototype</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="ui-layer">
+        <div id="main-menu">
+            <h1>RUNVERSE</h1>
+            <p>The Last Escape</p>
+            <button id="start-btn">Start Game</button>
+            <button id="profile-btn">Profile</button>
+            <button id="settings-btn">Settings</button>
+            <div id="auth-status">Checking Auth...</div>
+        </div>
+
+        <div id="game-ui" class="hidden">
+            <div id="score-display">Score: 0</div>
+            <div id="controls-hint">W/Up to Jump | S/Down to Slide</div>
+        </div>
+
+        <div id="game-over" class="hidden">
+            <h2>Game Over</h2>
+            <p id="final-score">Score: 0</p>
+            <button id="restart-btn">Restart</button>
+            <button id="menu-btn">Main Menu</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script src="game.js"></script>
+</body>
+</html>
